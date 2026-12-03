@@ -1,6 +1,7 @@
 import { copyData, ValidationError } from '@incrementa/core';
 import type { DefinitionIdentity, StateIdentity, Transition } from '@incrementa/core';
 import type { GameEngine } from '@incrementa/engine';
+import { observedTime } from './observed-time.js';
 
 export interface Clock { now(): number }
 /** Runtime-only wall clock; deterministic engines never read it. */
@@ -25,7 +26,7 @@ export class BrowserGameRepository implements GameRepository {
 }
 
 export { LocalSession } from './session.js';
-export type { LocalSessionOptions, SessionScheduler } from './session.js';
+export type { CommittedTransition, LocalSessionOptions, SessionScheduler } from './session.js';
 
 /** Framework version describes the writer; schema and rules compatibility are checked separately. */
 export function serializeState<S extends StateIdentity, D extends DefinitionIdentity, A extends object>(engine: GameEngine<S, D, A>, state: S): string {
@@ -56,7 +57,7 @@ export class LocalRuntime<S extends StateIdentity, D extends DefinitionIdentity,
 
   static async open<S extends StateIdentity, D extends DefinitionIdentity, A extends object>(options: LocalRuntimeOptions<S, D, A>): Promise<LocalRuntime<S, D, A>> {
     const serialized = await options.repository.load(options.key);
-    const state = serialized === undefined ? options.engine.createState(options.clock.now()) : deserializeState(options.engine, serialized);
+    const state = serialized === undefined ? options.engine.createState(observedTime(options.clock)) : deserializeState(options.engine, serialized);
     const runtime = new LocalRuntime({ ...options }, state);
     await runtime.advance();
     return runtime;
@@ -76,11 +77,11 @@ export class LocalRuntime<S extends StateIdentity, D extends DefinitionIdentity,
   }
 
   advance(): Promise<Transition<S>> {
-    return this.enqueue(() => this.options.engine.advanceTo(this.state, this.options.clock.now()));
+    return this.enqueue(() => this.options.engine.advanceTo(this.state, observedTime(this.options.clock, this.state.time)));
   }
 
   dispatch<K extends keyof A & string>(id: K, input: A[K]): Promise<Transition<S>> {
     const captured = copyData(input);
-    return this.enqueue(() => this.options.engine.dispatch(this.state, id, captured, this.options.clock.now()));
+    return this.enqueue(() => this.options.engine.dispatch(this.state, id, captured, observedTime(this.options.clock, this.state.time)));
   }
 }

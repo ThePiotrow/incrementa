@@ -5,6 +5,7 @@ import type { GameDefinition, GameState, ProducerDefinition } from './model.js';
 import { canAfford, payCosts, purchaseCosts } from './economy.js';
 import { activeModifiers, matchesTarget, resolveStat } from './stats.js';
 import { topologicalOrder } from './validation.js';
+import { creditResource } from './stock.js';
 
 const buy = defineAction<GameState, GameDefinition, ReturnType<typeof buyProducerSchema.parse>>({
   id: 'producer.buy', input: buyProducerSchema,
@@ -53,6 +54,7 @@ export function integrateProduction(
   const sources = outputMultiplier ? [] : activeModifiers(d, s);
   const seconds = quantity(String(targetTime - s.time)).div('1000');
   const producers = new Map(d.producers.map(p => [p.id, p]));
+  const resources = new Map(d.resources.map(r => [r.id, r]));
   const order = topologicalOrder(d.producers.map(p => p.id), d.producers.flatMap(p => p.production.outputs.filter(o => o.target.type === 'producer').map(o => [p.id, o.target.id] as const)), 'producers');
   const polynomials = new Map<string, Quantity[]>(d.producers.map(p => {
     const holding = s.producers[p.id]!;
@@ -72,7 +74,7 @@ export function integrateProduction(
         const target = polynomials.get(output.target.id)!;
         for (let i = 1; i < integrated.length; i++) target[i] = (target[i] ?? quantity('0')).add(integrated[i]!);
       } else {
-        s.resources[output.target.id] = quantity(s.resources[output.target.id]!).add(evaluate(integrated, seconds)).toString();
+        creditResource(s, resources.get(output.target.id)!, evaluate(integrated, seconds).toString(), { cadence: 'continuous' });
       }
     }
     // Evaluate only the nonconstant terms to avoid losing a small delta to a large initial holding.

@@ -2,18 +2,25 @@
   "name": "incrementa-workspace",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.9.0",
+  "packageManager": "pnpm@11.29.0",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "build": "pnpm -r build",
     "typecheck": "pnpm build && pnpm -r typecheck",
-    "verify": "pnpm build && pnpm -r typecheck"
+    "test": "pnpm build && pnpm run test:built",
+    "test:built": "tsc -p tsconfig.tools.json && node --test tests/current/*.test.mjs",
+    "example": "pnpm build && tsc -p tsconfig.tools.json && node --input-type=module -e \"import { playSample } from './dist/examples/atelier/demo.mjs'; console.log(await playSample());\"",
+    "inspect": "pnpm build && tsc -p tsconfig.tools.json && node dist/tools/inspect-cli.mjs",
+    "verify": "pnpm typecheck && pnpm run test:built",
+    "inspector": "pnpm build && tsc -p tsconfig.tools.json && node dist/tools/inspector-server.mjs",
+    "verify:pack": "pnpm build && node tools/pack-smoke.mjs",
+    "bench": "pnpm build && node tools/bench.mjs"
   },
   "devDependencies": {
     "typescript": "6.0.3",
-    "@types/node": "25.5.0"
+    "@types/node": "22.20.7"
   },
   "dependencies": {
     "@incrementa/core": "workspace:*",

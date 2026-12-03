@@ -36,6 +36,9 @@ export function parseDefinition(input: unknown): GameDefinition {
   const has = (key: 'resources' | 'producers' | 'upgrades' | 'collectibles' | 'slotGroups' | 'nodes', id: string, path: string): void => {
     if (!d[key].some(x => x.id === id)) fail(path, `unknown ${key} ID: ${id}`);
   };
+  for (const resource of d.resources) {
+    if (resource.stock && quantity(resource.initialAmount).compare(resource.stock.capacity) > 0) fail(`resources.${resource.id}.initialAmount`, 'initial stock exceeds capacity');
+  }
   for (const [i, producer] of d.producers.entries()) {
     for (const [j, output] of producer.production.outputs.entries()) has(output.target.type === 'producer' ? 'producers' : 'resources', output.target.id, `producers.${i}.production.outputs.${j}.target`);
     for (const [j, cost] of (producer.purchase?.costs ?? []).entries()) has('resources', cost.resourceId, `producers.${i}.purchase.costs.${j}`);
@@ -93,7 +96,11 @@ export function parseGameState(input: unknown, d: DeepReadonly<GameDefinition>):
     const expected = d[key].map(x => x.id);
     if (Object.keys(s[key]).length !== expected.length || expected.some(id => !Object.hasOwn(s[key], id))) fail(`state.${key}`, 'definition keys must match exactly');
   }
-  for (const [id, value] of Object.entries(s.resources)) s.resources[id] = quantity(value).toString();
+  for (const { id, stock } of d.resources) {
+    const balance = quantity(s.resources[id]!);
+    if (stock && balance.compare(stock.capacity) > 0) fail(`state.resources.${id}`, 'stock exceeds capacity');
+    s.resources[id] = balance.toString();
+  }
   for (const holding of Object.values(s.producers)) {
     holding.purchased = quantity(holding.purchased).toString();
     holding.generated = quantity(holding.generated).toString();

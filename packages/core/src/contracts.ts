@@ -67,6 +67,36 @@ export function defineAction<S, D, I>(definition: ActionDefinition<S, D, I>): Re
   }(definition.id, definition.input);
 }
 
+declare const actionInputType: unique symbol;
+interface TypedActionIdentity {
+  readonly id: string;
+  /** Compile-time only. Execution continues to use the registered schema. */
+  readonly [actionInputType]: unknown;
+}
+export interface TypedRegisteredAction<S, D, Id extends string, Input> extends RegisteredAction<S, D>, TypedActionIdentity {
+  readonly id: Id;
+  readonly [actionInputType]: Input;
+}
+export type ActionCatalog<Actions extends readonly TypedActionIdentity[]> = {
+  [Action in Actions[number] as Action['id']]: Action[typeof actionInputType];
+};
+
+/** Zod publishes its pre-transform input in _input. For a minimal parse-only schema,
+ * the parsed shape is also the typed caller contract.
+ */
+type CallInput<Schema, Parsed> = Schema extends { readonly _input: infer Raw } ? Raw : Parsed;
+
+/** Specify the game context once; the declaration owns the action ID and input type. */
+export function actionFor<S, D>() {
+  return <const Id extends string, Parsed, Schema extends InputSchema<Parsed>>(
+    definition: ActionDefinition<S, D, Parsed> & {
+      readonly id: Id & (string extends Id ? never : unknown);
+      readonly input: Schema;
+    },
+  ): TypedRegisteredAction<S, D, Id, CallInput<Schema, Parsed>> =>
+    defineAction(definition) as TypedRegisteredAction<S, D, Id, CallInput<Schema, Parsed>>;
+}
+
 /** Systems execute in topologically sorted module order. Coupled mechanics must share a system. */
 export interface SimulationSystem<S, D> {
   readonly id: string;

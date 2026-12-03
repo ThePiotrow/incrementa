@@ -21,7 +21,11 @@ export const modifierSchema = z.strictObject({
   operation: z.enum(['add', 'multiply']),
   value: amountSchema,
 });
-const resourceSchema = z.strictObject({ id: idSchema, initialAmount: amountSchema });
+export const stockPolicySchema = z.strictObject({
+  capacity: amountSchema,
+  overflow: z.enum(['clip', 'reject']).default('clip'),
+});
+const resourceSchema = z.strictObject({ id: idSchema, initialAmount: amountSchema, stock: stockPolicySchema.optional() });
 const producerSchema = z.strictObject({
   id: idSchema,
   category: idSchema.optional(),

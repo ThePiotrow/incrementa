@@ -25,10 +25,13 @@ pnpm install --frozen-lockfile
 pnpm verify
 ```
 
-La commande `verify` compile et vérifie les types des bibliothèques de référence. Les tests
-historiques ont été archivés ; cette commande ne démontre donc pas la correction comportementale
-du futur framework. Définir les nouveaux contrats et leurs tests avant de rétablir une commande
-de test active. Ne pas réactiver automatiquement les anciens scénarios.
+La commande `pnpm verify` compile les paquets, vérifie leurs types et exécute les tests dans
+`tests/current/`. Pour n’exécuter que la suite de comportement, lancer `pnpm test` (qui
+compile aussi les paquets). Les tests historiques restent dans l’archive.
+
+Tester les contrats via les exports publics, avec une horloge et des graines explicites.
+Un test TODO de régression exprime le résultat souhaité sans faire échouer la suite ;
+retirer le marqueur TODO quand le correctif est livré.
 
 ## Précautions de travail
 

@@ -124,7 +124,15 @@ export class GameEngine<S extends StateIdentity, D extends DefinitionIdentity, C
   dispatchUnknown(inputState: S, id: string, input: unknown, at = inputState.time): Transition<S> {
     const action = this.action(id);
     const state = this.parseState(inputState);
-    const events = [...this.advanceDraft(state, at), ...action.execute({ state, definition: this.definition }, actionInput(input))];
+    const events = [...this.advanceDraft(state, at)];
+    const copiedInput = actionInput(input);
+    // Raw module actions need the same authoritative gate as helper-built actions.
+    // The preview gets the advanced state and cannot mutate this transaction draft.
+    const availability = action.availability(
+      { state: freezeData(copyData(state)), definition: this.definition }, freezeData(copyData(copiedInput)),
+    );
+    if (!availability.allowed) throw new DomainError(availability.code, availability.message);
+    events.push(...action.execute({ state, definition: this.definition }, copiedInput));
     if (state.time !== at) throw new ValidationError('action', 'actions must not change simulation time');
     return this.finish(state, inputState.revision, events);
   }

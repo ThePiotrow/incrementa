@@ -4,6 +4,9 @@ import type { GameEngine } from '@incrementa/engine';
 import { deserializeState, serializeState } from './index.js';
 import type { Clock, GameRepository } from './index.js';
 import { liveView } from './view.js';
+import { observedTime } from './observed-time.js';
+
+export type CommittedTransition<S> = { readonly state: DeepReadonly<S>; readonly events: Transition<S>['events'] };
 
 export interface SessionScheduler {
   /** Schedule once. Cancellation must prevent a callback that has not started. */
@@ -25,6 +28,8 @@ export interface LocalSessionOptions<S extends StateIdentity, D extends Definiti
   readonly autosaveMs?: number;
   readonly autoStart?: boolean;
   readonly scheduler?: SessionScheduler;
+  /** Observe committed changes, including the catch-up during open(). */
+  readonly onTransition?: (transition: CommittedTransition<S>) => void;
   readonly onError?: (error: unknown) => void;
 }
 
@@ -33,6 +38,7 @@ export class LocalSession<S extends StateIdentity, D extends DefinitionIdentity,
   private queue: Promise<unknown> = Promise.resolve();
   private state: DeepReadonly<S>;
   private readonly listeners = new Set<(state: DeepReadonly<S>) => void>();
+  private readonly transitionListeners = new Set<(transition: CommittedTransition<S>) => void>();
   private readonly timers = new Set<() => void>();
   private generation = 0;
   private running = false;
@@ -52,7 +58,7 @@ export class LocalSession<S extends StateIdentity, D extends DefinitionIdentity,
     if (!Number.isFinite(hz) || hz < 1000 / 2_147_483_647 || hz > 1000) throw new ValidationError('updatesPerSecond', 'expected a timer-safe frequency <= 1000');
     if (!Number.isSafeInteger(autosave) || autosave < 1 || autosave > 2_147_483_647) throw new ValidationError('autosaveMs', 'expected positive timer-safe integer milliseconds');
     const serialized = await options.repository.load(options.key);
-    const state = serialized === undefined ? options.engine.createState(options.clock.now()) : deserializeState(options.engine, serialized);
+    const state = serialized === undefined ? options.engine.createState(observedTime(options.clock)) : deserializeState(options.engine, serialized);
     const session = new LocalSession({ ...options }, state);
     await session.save();
     if (options.autoStart ?? true) session.start();
@@ -69,13 +75,31 @@ export class LocalSession<S extends StateIdentity, D extends DefinitionIdentity,
     try { this.options.onError?.(error); } catch { /* Error handlers cannot break the operation queue. */ }
   }
 
-  private install(state: S): void {
+  private install(transition: Transition<S>): void {
+    const { state, events } = transition;
     const previous = this.state;
     this.state = freezeData(copyData(state));
     if (previous.revision === state.revision && previous.time === state.time) return;
     for (const listener of [...this.listeners]) {
       try { listener(this.state); } catch (error) { this.report(error); }
     }
+    if (this.options.onTransition || this.transitionListeners.size) {
+      const committed = Object.freeze({ state: this.state, events: freezeData(copyData(events)) });
+      const listeners = [...this.transitionListeners];
+      if (this.options.onTransition) listeners.unshift(this.options.onTransition);
+      for (const listener of listeners) {
+        // Do not await observers: an observer may enqueue another operation.
+        try { void Promise.resolve(listener(committed)).catch(error => this.report(error)); }
+        catch (error) { this.report(error); }
+      }
+    }
+  }
+
+  /** Observe later committed changes (no immediate callback and no event replay). */
+  subscribeTransitions(listener: (transition: CommittedTransition<S>) => void): () => void {
+    if (this.closing) throw new Error('Session is closed');
+    this.transitionListeners.add(listener);
+    return () => { this.transitionListeners.delete(listener); };
   }
 
   /** Subscribers receive immutable snapshots, immediately and after each committed change. */
@@ -109,9 +133,9 @@ export class LocalSession<S extends StateIdentity, D extends DefinitionIdentity,
 
   private advance(persist: boolean): Promise<Transition<S>> {
     return this.enqueue(async () => {
-      const transition = this.options.engine.advanceTo(this.snapshot, this.options.clock.now());
+      const transition = this.options.engine.advanceTo(this.snapshot, observedTime(this.options.clock, this.state.time));
       if (persist) await this.options.repository.save(this.options.key, serializeState(this.options.engine, transition.state));
-      this.install(transition.state);
+      this.install(transition);
       return transition;
     });
   }
@@ -124,9 +148,9 @@ export class LocalSession<S extends StateIdentity, D extends DefinitionIdentity,
   dispatch<K extends keyof A & string>(id: K, input: A[K]): Promise<Transition<S>> {
     const captured = copyData(input);
     return this.enqueue(async () => {
-      const transition = this.options.engine.dispatch(this.snapshot, id, captured, this.options.clock.now());
+      const transition = this.options.engine.dispatch(this.snapshot, id, captured, observedTime(this.options.clock, this.state.time));
       await this.options.repository.save(this.options.key, serializeState(this.options.engine, transition.state));
-      this.install(transition.state);
+      this.install(transition);
       return transition;
     });
   }
@@ -166,7 +190,7 @@ export class LocalSession<S extends StateIdentity, D extends DefinitionIdentity,
     this.pause();
     const saved = this.save();
     this.closing = true;
-    this.closeResult = saved.then(() => { this.listeners.clear(); }, error => {
+    this.closeResult = saved.then(() => { this.listeners.clear(); this.transitionListeners.clear(); }, error => {
       this.closing = false;
       this.closeResult = undefined;
       throw error;

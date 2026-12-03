@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incrementa · Inspecteur de l’atelier</title>
+  <link rel="stylesheet" href="/inspector.css">
+  <script type="module" src="/inspector.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">INCREMENTA / OUTILS</p>
+      <h1>Inspecteur de l’atelier</h1>
+      <p>Rejoue le scénario de référence et vérifie une action sans modifier la partie.</p>
+    </header>
+
+    <section aria-labelledby="sample-title">
+      <h2 id="sample-title">Reprise après fermeture</h2>
+      <dl id="sample" aria-live="polite">
+        <dt>Scénario</dt><dd>Chargement…</dd>
+      </dl>
+    </section>
+
+    <section aria-labelledby="action-title">
+      <h2 id="action-title">Action à l’état initial</h2>
+      <form id="action">
+        <label for="action-id">Identifiant</label>
+        <input id="action-id" name="id" maxlength="160" required value="recipe.start">
+        <label for="payload">Paramètres JSON</label>
+        <textarea id="payload" name="input" rows="3" maxlength="4096" required>{"recipeId":"smelt"}</textarea>
+        <button type="submit">Vérifier l’action</button>
+      </form>
+      <output id="result" form="action" aria-live="polite"></output>
+    </section>
+  </main>
+</body>
+</html>

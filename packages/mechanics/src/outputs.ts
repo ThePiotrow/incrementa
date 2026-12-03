@@ -1,6 +1,7 @@
-import { DomainError, quantity, ValidationError } from '@incrementa/core';
+import { quantity, ValidationError } from '@incrementa/core';
 import type { DeepReadonly, Outputable, ReadContext } from '@incrementa/core';
 import { amountSchema, idSchema } from './model.js';
+import { creditResource } from './stock.js';
 import type { GameDefinition, GameState } from './model.js';
 
 export interface ResourceOutputOptions<S, D> {
@@ -24,21 +25,11 @@ export function resourceOutput<S extends GameState = GameState, D extends GameDe
       if (!definition.resources.some(r => r.id === resourceId)) throw new ValidationError('output.resource', `unknown resource ${resourceId}`);
     },
     apply: (context, amount) => {
-      const { state } = context;
-      if (!Object.hasOwn(state.resources, resourceId)) throw new ValidationError('output.resource', `missing balance ${resourceId}`);
-      const balance = quantity(state.resources[resourceId]!);
-      let accepted = quantity(amount);
-      if (capacity !== undefined) {
-        const limit = quantity(amountSchema.parse(typeof capacity === 'function' ? capacity({ state: state as DeepReadonly<S>, definition: context.definition }) : capacity));
-        if (balance.compare(limit) > 0) throw new DomainError('CAPACITY_IN_USE', `Stored ${resourceId} exceeds capacity`);
-        const space = limit.sub(balance);
-        if (accepted.compare(space) > 0) {
-          if (overflow === 'reject') throw new DomainError('OUTPUT_FULL', `Full ${resourceId} storage`);
-          accepted = space;
-        }
-      }
-      state.resources[resourceId] = balance.add(accepted).toString();
-      return { accepted: accepted.toString(), discarded: quantity(amount).sub(accepted).toString() };
+      const { state, definition } = context;
+      const resource = definition.resources.find(r => r.id === resourceId);
+      if (!resource) throw new ValidationError('output.resource', `unknown resource ${resourceId}`);
+      const limit = typeof capacity === 'function' ? capacity({ state: state as DeepReadonly<S>, definition }) : capacity;
+      return creditResource(state, resource, amount, limit === undefined ? undefined : { outputLimit: { capacity: limit, overflow } });
     },
   };
 }

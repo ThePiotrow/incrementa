@@ -3,10 +3,15 @@
 Framework TypeScript pour jeux incrémentaux, en phase de refonte.
 
 Les jeux et tests de l’itération précédente ont été archivés le **22 octobre 2026**.
-L’objectif est de définir la prochaine architecture avant de construire de nouveaux exemples.
+La refonte avance par contrats testés, avec un petit consommateur de référence.
 
 - [Décisions à prendre pour la nouvelle version](docs/redesign/decisions.md)
 - [Pistes d’API explorées](docs/authoring-ideas.md)
+- [Atelier de référence et diagnostic CLI](examples/atelier/README.md)
+- [Catalogue jouable : stocks, recettes, recherche, loot, prestige, automatisation et saisons](docs/catalogue.md)
+- [Intégrations UI, stockage et serveur](docs/integrations.md)
+- [Guide de revue de la refonte](docs/revue.md)
+- [Vérifier la distribution locale](docs/release-checklist.md)
 - [Archive récupérable de l’itération précédente](archive/2026-10-22-before-redesign/ARCHIVE.md)
 
 ## État du dépôt
@@ -16,24 +21,28 @@ L’objectif est de définir la prochaine architecture avant de construire de no
 La documentation technique existante décrit ce socle ; elle ne constitue pas la spécification
 de la prochaine version.
 
-Les anciens jeux, démonstrations et tests ne font plus partie du workspace actif. Il n’y a
-actuellement **aucun jeu ni aucune suite de tests actifs**. Les résultats historiques ne valent
-pas validation de la nouvelle architecture, qui reste à définir.
+Les anciens jeux, démonstrations et tests restent archivés. L’atelier actif est un scénario
+minimal : il sert à éprouver les imports publics, pas à définir le contenu d’un futur jeu.
 
 ## Vérifier le socle conservé
 
-Node 22+ et pnpm 11.9.0 :
+Node 24.23.0 LTS (version de développement dans `.nvmrc`) et pnpm 11.29.0.
+Le workspace reste compatible avec Node 22 ; pnpm nécessite au minimum Node 22.13.
+
+Avec nvm : `nvm install && nvm use`.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
 pnpm typecheck
+pnpm test
 pnpm verify
 ```
 
-À ce stade, `verify` compile et vérifie les types des bibliothèques conservées. Cette commande
-n’exécute aucun test de comportement. Les commandes `test`, `life`, `garden`, `example`,
-`scenario` et `scenarios` ont été retirées avec l’archivage des anciens jeux et tests.
+`pnpm test` compile et exécute les tests de comportement via `node:test`.
+`pnpm verify` compile, vérifie les types et exécute cette même suite.
+Les tests importent les paquets par leurs exports publics et couvrent notamment les longues
+absences et les reculs d’horloge. Les anciens scénarios de jeu restent archivés.
 
 Le workspace ne comprend que `packages/*`. L’archive contient les sources courantes, y compris
 les modifications non commitées, les configurations précédentes et un manifeste de vérification.
