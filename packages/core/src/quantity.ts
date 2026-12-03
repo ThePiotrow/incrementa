@@ -2,11 +2,11 @@ import { Decimal } from 'decimal.js';
 import { ValidationError } from './errors.js';
 
 // Private clone: consumers cannot change the arithmetic policy through Decimal.set.
-const Arithmetic = Decimal.clone({ precision: 50, rounding: Decimal.ROUND_HALF_EVEN, maxE: 1_000_000, minE: -1_000_000 });
+const Arithmetic = Decimal.clone({ precision: 50, rounding: Decimal.ROUND_HALF_EVEN, maxE: 1_000_000_000, minE: -1_000_000_000 });
 const literal = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/i;
 
 /** Immutable decimal arithmetic, 50 significant digits, half-even rounding.
- * Values outside ±1e1,000,000 (or nonzero below 1e-1,000,000) are rejected.
+ * Nonzero values with decimal exponents outside ±1,000,000,000 are rejected.
  */
 export class Quantity {
   private constructor(private readonly value: Decimal) {}
@@ -58,6 +58,13 @@ export class Quantity {
     if (result.isZero() && !this.value.isZero()) throw new ValidationError('quantity', 'numeric underflow');
     return Quantity.checked(result);
   }
+  /** Decimal logarithm; useful for prestige rewards without a native-number conversion. */
+  log10(): Quantity {
+    if (this.value.lte(0)) throw new ValidationError('quantity.log10', 'expected a positive quantity');
+    return Quantity.checked(this.value.log(10));
+  }
+  /** Round toward negative infinity, preserving the decimal representation. */
+  floor(): Quantity { return Quantity.checked(this.value.floor()); }
   compare(other: string | Quantity): number { return this.value.comparedTo(Quantity.from(other).value); }
   get isInteger(): boolean { return this.value.isInteger(); }
   toString(): string { return this.value.toString(); }

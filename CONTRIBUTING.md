@@ -1,33 +1,40 @@
-# Contributing
+# Contribuer pendant la refonte
 
-Use Node 22+ and pnpm 11.9.0. The implementation was verified locally on Node 25.8.1 with TypeScript 6.0.3. Package versions are coordinated at `0.1.0` and names are provisional.
+Commencer par [la liste de décisions](docs/redesign/decisions.md). Les anciennes applications,
+tests et configurations sont consultables dans [l’archive](archive/2026-10-22-before-redesign/ARCHIVE.md).
+Le socle présent sous `packages/` reste disponible comme référence.
+
+## Liberté de modification
+
+Tous les éléments existants peuvent être ajoutés, supprimés, fusionnés ou renommés, y compris
+avec des changements incompatibles. Justifier un changement avec :
+
+1. Le problème concret et un exemple de jeu qui le révèle.
+2. Les options étudiées, leurs avantages et leurs coûts.
+3. La solution et un exemple de code utilisateur.
+4. Ses conséquences sur l’exécution, les sauvegardes et la composition.
+5. Des critères de validation fonctionnels et, lorsque pertinent, des mesures de performance.
+
+Une proposition dans la liste n’est pas une décision acceptée. Documenter les choix retenus
+avant de les traiter comme des contraintes pour les autres composants.
+
+## Vérifications actuelles
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm verify
 ```
 
-`verify` builds each package in dependency order, typechecks, runs the Node test suite, and executes the factory example. For focused work:
+La commande `verify` compile et vérifie les types des bibliothèques de référence. Les tests
+historiques ont été archivés ; cette commande ne démontre donc pas la correction comportementale
+du futur framework. Définir les nouveaux contrats et leurs tests avant de rétablir une commande
+de test active. Ne pas réactiver automatiquement les anciens scénarios.
 
-```sh
-pnpm build
-node --test tests/simulation.test.mjs
-pnpm typecheck
-pnpm test
-pnpm example
-```
+## Précautions de travail
 
-Root `typecheck` builds dependency declarations first, so it works without existing build output. Tests use public built exports with no TypeScript source aliases. The packed-consumer test packs the five libraries **locally**, installs those tarballs in a temporary external directory with pnpm offline, compiles standard-decorator consumers, runs them, and verifies that malformed typed dispatch fails compilation. It deletes its temporary directory and never publishes. The first normal install must populate the pnpm store for decimal.js and Zod.
-
-Preserve these boundaries:
-
-- Keep all player facts in JSON state and all shared content in immutable versioned definitions.
-- Keep engine actions/simulators synchronous, deterministic, and free of clocks, storage and networking.
-- Validate new external content, references, state invariants and action inputs. Treat business refusals separately from invalid content/programming errors.
-- Integrate coupled temporal systems together. Add expected-value and partition tests for new time semantics.
-- Add meaningful tests for behavior/failure paths and public package consumption; avoid tests tied only to private implementation structure.
-- Import other packages through their public entry points. Update deliberate exports, docs and runnable examples together.
-
-Tests cover action registration equivalence, module errors, malformed inputs, rollback, multi-player isolation, integrated chains, modifier boundaries, equipment, numeric limits, serialized persistence, write failure and external package consumption. No benchmark claims are made.
-
-Do not silently change an existing rules version when changing game content. Do not introduce an unrelated license or ownership metadata. There is no release or deployment workflow in this first version.
+- Conserver l’archive récupérable et distinguer références historiques et spécifications nouvelles.
+- Préserver les modifications locales qui ne relèvent pas du chantier en cours.
+- Séparer les mesures de performance des objectifs encore non mesurés.
+- Décrire les frontières de confiance et de persistance ; un type TypeScript ne valide pas une donnée externe.
+- Garder l’identité des parties et la portée des transactions explicites dans les exemples d’autowiring.
+- Évaluer le langage sur des cas concrets ; une syntaxe proposée n’est pas une API déjà implémentée.

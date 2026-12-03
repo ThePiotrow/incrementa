@@ -1,3 +1,5 @@
+> Référence du socle précédent. Les jeux et tests associés sont dans [l’archive](../archive/2026-10-22-before-redesign/ARCHIVE.md). La nouvelle conception est suivie dans [la liste de décisions](redesign/decisions.md).
+
 # Architecture
 
 The deterministic engine knows only definition identity, state identity, registered actions, simulation systems, and a supplied state validator/factory. It does not import the standard mechanics. One configured engine can process many independent player states. There is no current-player singleton, service locator, global event bus, storage, network, clock, or randomness in the engine.
@@ -28,10 +30,14 @@ A refusal or exception discards the whole draft, including catch-up in that requ
 
 `DomainError` carries a stable business code, such as `INSUFFICIENT_RESOURCES`, `SLOT_LOCKED`, or `INVALID_INPUT`. `ValidationError` reports malformed definitions/state or unsupported numeric ranges. Unexpected exceptions remain programmer errors. Events do not complete transactions or trigger hidden state changes.
 
-Module IDs, action IDs, and simulation-system IDs are unique per assembly. Dependencies are topologically ordered; missing dependencies and cycles fail before play. Definition validation checks references, production/progression DAGs, unique IDs, slot bounds, and supported declarative variants. Custom declarative handler names are not accepted by this slice's schema.
+Module IDs, action IDs, and simulation-system IDs are unique per assembly. Dependencies are topologically ordered; missing dependencies and cycles fail before play. Definition validation checks references, production/progression DAGs, unique IDs, slot bounds, and supported declarative variants. Custom declarative handler names are not accepted by the standard schema; `createExtendedGame` composes a custom typed codec alongside it.
 
 Systems execute in dependency order over the same interval. **Interacting temporal mechanics must be integrated by one coordinating system**, as production does for the whole producer DAG. Registering independent systems does not automatically make their coupled mathematics partition invariant. Extension code is trusted synchronous game code; avoid mutable player-specific fields on shared action instances.
 
-Decimal.js supplies bounded decimal arithmetic; Zod supplies strict runtime schemas and inferred authoring types. These are the only runtime dependencies beyond other Incrementa packages. Core/engine/runtime builds use ES-only libraries; mechanics includes DOM declaration types solely because Zod's declarations refer to `URL`. Mechanics does not call browser APIs. Node APIs are confined to tests and the example.
+The [scenario evaluation](architecture-evaluation.md) exercises these boundaries with twelve contrasting games, including astronomical dimension chains and a coupled workshop/boost/capacity timeline. The engine remains unchanged. Typed standard/custom codec composition, a per-game open stat resolver, and access to the existing production integrator were sufficient for this suite. Recipe scheduling, loot policy, research/card rules, reset orchestration and event lifetimes remain specialized example code. No generic DI, scripting or graph runtime was introduced.
+
+`LocalSession` adds frontend subscriptions, explicit selectors, cached read-only Proxy views and separate update/checkpoint loops around plain engine state. Actions still save before publication; UI ticks remain in memory. See [local sessions](local-session.md) for lifecycle and failure guarantees.
+
+Decimal.js supplies bounded decimal arithmetic; Zod supplies strict runtime schemas and inferred authoring types. These are the only runtime dependencies beyond other Incrementa packages. Core/engine builds use ES-only libraries; runtime-local includes DOM declarations for standard timers and accepts browser storage explicitly without reading browser globals on import. Mechanics includes DOM declaration types solely because Zod's declarations refer to `URL`. Node APIs are confined to tests and examples.
 
 Tooling choices were checked against the [TypeScript standard decorator documentation](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html), [decimal.js API](https://mikemcl.github.io/decimal.js/), and [pnpm workspace documentation](https://pnpm.io/workspaces). TypeScript 6.0.3 was chosen as a supported stable compiler with the documented decorator model; upgrading the compiler is not part of the game rules.

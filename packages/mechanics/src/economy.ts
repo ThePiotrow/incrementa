@@ -35,12 +35,14 @@ function geometricSum(factor: string, count: number): string {
   while (length > 0) {
     if (length % 2 === 1) {
       totalSum = totalSum.add(totalPower.mul(blockSum));
-      totalPower = totalPower.mul(blockPower);
+      // The final selected block needs its sum, never its following power.
+      if (length > 1) totalPower = totalPower.mul(blockPower);
     }
     length = Math.floor(length / 2);
     if (length > 0) {
       blockSum = blockSum.mul(blockPower.add('1'));
-      blockPower = blockPower.mul(blockPower);
+      // A last doubling uses the old power for the sum; its square is unused.
+      if (length > 1) blockPower = blockPower.mul(blockPower);
     }
   }
   return totalSum.toString();

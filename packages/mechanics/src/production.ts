@@ -1,7 +1,7 @@
 import { defineAction, denied, DomainError, quantity } from '@incrementa/core';
-import type { GameModule, Quantity, SimulationSystem } from '@incrementa/core';
+import type { DeepReadonly, GameModule, Quantity, SimulationSystem } from '@incrementa/core';
 import { buyProducerSchema } from './model.js';
-import type { GameDefinition, GameState } from './model.js';
+import type { GameDefinition, GameState, ProducerDefinition } from './model.js';
 import { canAfford, payCosts, purchaseCosts } from './economy.js';
 import { activeModifiers, matchesTarget, resolveStat } from './stats.js';
 import { topologicalOrder } from './validation.js';
@@ -32,36 +32,54 @@ const buy = defineAction<GameState, GameDefinition, ReturnType<typeof buyProduce
  */
 export const continuousProduction: SimulationSystem<GameState, GameDefinition> = {
   id: 'production.continuous',
-  advance: ({ definition: d, state: s }, targetTime) => {
-    const seconds = quantity(String(targetTime - s.time)).div('1000');
-    const producers = new Map(d.producers.map(p => [p.id, p]));
-    const order = topologicalOrder(d.producers.map(p => p.id), d.producers.flatMap(p => p.production.outputs.filter(o => o.target.type === 'producer').map(o => [p.id, o.target.id] as const)), 'producers');
-    const polynomials = new Map<string, Quantity[]>(d.producers.map(p => {
-      const holding = s.producers[p.id]!;
-      return [p.id, [quantity(holding.generated).add(holding.purchased)]];
-    }));
-    const sources = activeModifiers(d, s);
-    for (const id of order) {
-      const producer = producers.get(id)!;
-      const coefficients = polynomials.get(id)!;
-      const multiplier = resolveStat('1', sources.filter(c => matchesTarget(producer, c.modifier.target)));
-      for (const output of producer.production.outputs) {
-        const rate = quantity(output.amountPerSecondPerUnit).mul(multiplier);
-        const integrated = [quantity('0'), ...coefficients.map((coefficient, degree) => coefficient.mul(rate).div(String(degree + 1)))];
-        if (output.target.type === 'producer') {
-          const target = polynomials.get(output.target.id)!;
-          for (let i = 1; i < integrated.length; i++) target[i] = (target[i] ?? quantity('0')).add(integrated[i]!);
-        } else {
-          s.resources[output.target.id] = quantity(s.resources[output.target.id]!).add(evaluate(integrated, seconds)).toString();
-        }
-      }
-      // Evaluate only the nonconstant terms to avoid losing a small delta to a large initial holding.
-      const growth = evaluate([quantity('0'), ...coefficients.slice(1)], seconds);
-      s.producers[id]!.generated = quantity(s.producers[id]!.generated).add(growth).toString();
-    }
+  advance: ({ definition, state }, targetTime) => {
+    integrateProduction(state, definition, targetTime);
     return [];
   },
 };
+
+/** Advance one constant-modifier interval on an isolated draft without changing its timestamp.
+ * A coordinating system must split at every change in outputMultiplier and supply each
+ * segment's start timestamp (e.g. an interval view sharing draft resources and holdings).
+ * The default resolver preserves the standard upgrade/equipment sources.
+ */
+export function integrateProduction(
+  s: GameState,
+  d: DeepReadonly<GameDefinition>,
+  targetTime: number,
+  outputMultiplier?: (producer: DeepReadonly<ProducerDefinition>) => string,
+): void {
+  if (!Number.isSafeInteger(targetTime) || targetTime < s.time) throw new DomainError('INVALID_TIME', 'Invalid production interval');
+  const sources = outputMultiplier ? [] : activeModifiers(d, s);
+  const seconds = quantity(String(targetTime - s.time)).div('1000');
+  const producers = new Map(d.producers.map(p => [p.id, p]));
+  const order = topologicalOrder(d.producers.map(p => p.id), d.producers.flatMap(p => p.production.outputs.filter(o => o.target.type === 'producer').map(o => [p.id, o.target.id] as const)), 'producers');
+  const polynomials = new Map<string, Quantity[]>(d.producers.map(p => {
+    const holding = s.producers[p.id]!;
+    return [p.id, [quantity(holding.generated).add(holding.purchased)]];
+  }));
+  for (const id of order) {
+    const producer = producers.get(id)!;
+    const coefficients = polynomials.get(id)!;
+    const multiplier = outputMultiplier
+      ? quantity(outputMultiplier(producer))
+      : resolveStat('1', sources.filter(c => matchesTarget(producer, c.modifier.target)));
+    if (multiplier.compare('0') < 0) throw new DomainError('INVALID_MULTIPLIER', 'Production multiplier must be nonnegative');
+    for (const output of producer.production.outputs) {
+      const rate = quantity(output.amountPerSecondPerUnit).mul(multiplier);
+      const integrated = [quantity('0'), ...coefficients.map((coefficient, degree) => coefficient.mul(rate).div(String(degree + 1)))];
+      if (output.target.type === 'producer') {
+        const target = polynomials.get(output.target.id)!;
+        for (let i = 1; i < integrated.length; i++) target[i] = (target[i] ?? quantity('0')).add(integrated[i]!);
+      } else {
+        s.resources[output.target.id] = quantity(s.resources[output.target.id]!).add(evaluate(integrated, seconds)).toString();
+      }
+    }
+    // Evaluate only the nonconstant terms to avoid losing a small delta to a large initial holding.
+    const growth = evaluate([quantity('0'), ...coefficients.slice(1)], seconds);
+    s.producers[id]!.generated = quantity(s.producers[id]!.generated).add(growth).toString();
+  }
+}
 
 function evaluate(coefficients: readonly Quantity[], time: Quantity): Quantity {
   let value = quantity('0');

@@ -1,4 +1,8 @@
+> Référence du socle précédent. Les jeux et tests associés sont dans [l’archive](../archive/2026-10-22-before-redesign/ARCHIVE.md). La nouvelle conception est suivie dans [la liste de décisions](redesign/decisions.md).
+
 # Local runtime and persistence
+
+For frontend subscriptions, configurable display updates, read-only Proxy views and independent autosaves, use [LocalSession](local-session.md). `BrowserGameRepository` supplies a localStorage adapter. The `LocalRuntime` behavior described below is unchanged.
 
 `LocalRuntime.open({ engine, clock, repository, key })` loads a serialized snapshot or creates one at `clock.now()`, advances to the current time, and saves it. The runtime is the sole owner of its current local state. `snapshot` returns an independent copy. `dispatch` and `advance` serialize through a per-runtime promise queue; one failure does not poison later operations. Inputs are copied when queued and time is sampled when each operation executes.
 
@@ -38,4 +42,6 @@ This illustrates the envelope; the maps must contain the exact keys required by 
 
 Loading validates quantities, reference keys, prerequisites, ownership, equipment eligibility, locked slots and duplicate-use invariants. It does not prove a client-earned balance or node acquisition. Local saves are player-controlled. Class instances, functions, accessors, undefined values, sparse arrays, cycles, nonfinite numbers, symbol keys and hidden properties cannot cross JSON state boundaries.
 
-`serializeState(engine, state)` and `deserializeState(engine, text)` expose the same validation independently of the runtime. There are no migrations until a real second schema exists. Browser storage, databases, authoritative command handling, atomic idempotency and offline command reconciliation are future adapters/protocols, not partially implemented guarantees.
+`serializeState(engine, state)` and `deserializeState(engine, text)` expose the same validation independently of the runtime. There are no migrations until a real second schema exists. Browser storage is available through `BrowserGameRepository`; databases, authoritative command handling, atomic idempotency and offline command reconciliation remain future adapters/protocols.
+
+Extended games additionally persist their application-owned `extension` facts. Standard schema version 1 still validates the original fields, while each custom codec validates its own explicit version, keys and invariants. A plain standard save cannot silently load as an extended game without its required data. The scenarios exercise pending workshop jobs, actual rolled items/stream cursors/receipts, research/card levels, prestige retention and active boost deadlines across serialization. This is validation/composition, not a migration registry or a dynamic plugin version-negotiation system.

@@ -17,6 +17,16 @@ export class MemoryGameRepository implements GameRepository {
   async save(key: string, serialized: string): Promise<void> { this.saves.set(key, serialized); }
 }
 
+/** Pass window.localStorage explicitly; importing this package also works outside browsers. */
+export class BrowserGameRepository implements GameRepository {
+  constructor(private readonly storage: { getItem(key: string): string | null; setItem(key: string, value: string): void }) {}
+  async load(key: string): Promise<string | undefined> { return this.storage.getItem(key) ?? undefined; }
+  async save(key: string, serialized: string): Promise<void> { this.storage.setItem(key, serialized); }
+}
+
+export { LocalSession } from './session.js';
+export type { LocalSessionOptions, SessionScheduler } from './session.js';
+
 /** Framework version describes the writer; schema and rules compatibility are checked separately. */
 export function serializeState<S extends StateIdentity, D extends DefinitionIdentity, A extends object>(engine: GameEngine<S, D, A>, state: S): string {
   return JSON.stringify({ formatVersion: 1, frameworkVersion: '0.1.0', state: engine.parseState(state) });

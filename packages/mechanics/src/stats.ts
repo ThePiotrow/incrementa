@@ -1,4 +1,4 @@
-import { quantity, ValidationError } from '@incrementa/core';
+import { quantity, resolveModifiers, ValidationError } from '@incrementa/core';
 import type { DeepReadonly, Quantity } from '@incrementa/core';
 import type { GameDefinition, GameState, Modifier, ProducerDefinition, Selector } from './model.js';
 
@@ -37,10 +37,7 @@ export function activeModifiers(d: DeepReadonly<GameDefinition>, s: DeepReadonly
  * Order within each phase follows definition order (nodes, then owned instances).
  */
 export function resolveStat(base: string, contributions: readonly ModifierContribution[]): Quantity {
-  let result = quantity(base);
-  for (const { modifier } of contributions) if (modifier.operation === 'add') result = result.add(modifier.value);
-  for (const { modifier } of contributions) if (modifier.operation === 'multiply') result = result.mul(modifier.value);
-  return result;
+  return resolveModifiers(base, contributions);
 }
 
 export function explainProduction(d: DeepReadonly<GameDefinition>, s: DeepReadonly<GameState>, producerId: string): StatExplanation {

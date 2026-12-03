@@ -31,24 +31,6 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
-  examples/factory:
-    dependencies:
-      '@incrementa/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@incrementa/decorators':
-        specifier: workspace:*
-        version: link:../../packages/decorators
-      '@incrementa/engine':
-        specifier: workspace:*
-        version: link:../../packages/engine
-      '@incrementa/mechanics':
-        specifier: workspace:*
-        version: link:../../packages/mechanics
-      '@incrementa/runtime-local':
-        specifier: workspace:*
-        version: link:../../packages/runtime-local
-
   packages/core:
     dependencies:
       decimal.js:
