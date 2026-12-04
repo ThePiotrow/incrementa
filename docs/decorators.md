@@ -2,7 +2,7 @@
 
 # Decorator registration
 
-Incrementa uses standard TypeScript/ECMAScript decorators. Leave `experimentalDecorators` and `emitDecoratorMetadata` off. Compile with TypeScript 6.0.3 (the pinned version), an ES2022 target and standard decorator types. Node runs the emitted JavaScript. There is no NestJS or `reflect-metadata` requirement.
+Incrementa uses standard TypeScript/ECMAScript decorators. Leave `experimentalDecorators` and `emitDecoratorMetadata` off. Compile with TypeScript 7.0.2 (the pinned version), an ES2022 target and standard decorator types. Node runs the emitted JavaScript. There is no NestJS or `reflect-metadata` requirement.
 
 `@Action({ id, input, check? })` marks a **public instance method** taking `(ActionContext<State, Definition>, ParsedInput)` and returning a synchronous domain-event array. It stores registration metadata on that method declaration. `@GameExtension({ id, dependencies? })` identifies the class as a module. Neither decorator registers globally or executes game behavior at import time.
 

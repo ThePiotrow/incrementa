@@ -10,7 +10,10 @@ const pnpm = process.env.npm_execpath;
 if (!pnpm) throw new Error('Run this with pnpm verify:pack');
 const root = mkdtempSync(join(tmpdir(), 'incrementa-pack-'));
 const packages = ['core', 'engine', 'mechanics', 'runtime-local', 'decorators'];
-const invoke = (cwd, ...args) => execFileSync(process.execPath, [pnpm, ...args], { cwd, encoding: 'utf8' });
+// npm_execpath is a JavaScript entry point with older pnpm and a native executable with pnpm 12.
+const invoke = (cwd, ...args) => /\.[cm]?js$/i.test(pnpm)
+  ? execFileSync(process.execPath, [pnpm, ...args], { cwd, encoding: 'utf8' })
+  : execFileSync(pnpm, args, { cwd, encoding: 'utf8' });
 try {
   const dependencies = {};
   for (const name of packages) {
