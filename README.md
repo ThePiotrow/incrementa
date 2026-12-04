@@ -26,8 +26,8 @@ minimal : il sert à éprouver les imports publics, pas à définir le contenu d
 
 ## Vérifier le socle conservé
 
-Node 24.23.0 LTS (version de développement dans `.nvmrc`) et pnpm 11.29.0.
-Le workspace reste compatible avec Node 22 ; pnpm nécessite au minimum Node 22.13.
+Node 24.23.0 LTS (version de développement dans `.nvmrc`) et pnpm 12.26.0.
+Le workspace reste compatible avec Node 22. L’installateur `npx get-pnpm` nécessite Node 22.13 ou une version ultérieure.
 
 Avec nvm : `nvm install && nvm use`.
 

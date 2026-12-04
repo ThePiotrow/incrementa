@@ -5,7 +5,7 @@ paquet n’est publié sur npm et aucune licence open source n’a été ajouté
 
 ## Démarrage rapide
 
-Sur cette branche, utiliser Node 24.23.0 LTS (`.nvmrc`) et pnpm 11.29.0. Si nvm est
+Sur cette branche, utiliser Node 24.23.0 LTS (`.nvmrc`) et pnpm 12.26.0. Si nvm est
 installé : `nvm install && nvm use`.
 
 ```sh
